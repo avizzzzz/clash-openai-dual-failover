@@ -1,0 +1,9 @@
+# 包含真实 token 的文件（不提交）
+candidate/openai-dual-failover.yaml
+candidate/openai-dual-failover-mobile.yaml
+candidate/sUF0900ctoYK.js
+sandbox/
+
+# 备份和状态记录
+CURRENT_STATE_BEFORE.json
+CURRENT_STATE_AFTER.json

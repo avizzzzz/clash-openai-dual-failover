@@ -1,0 +1,160 @@
+# OpenAI 双订阅自动降级 — Mihomo 通用配置
+# 适用: Clash Meta for Android / Clash Verge Rev / Mihomo 命令行
+# 生成: 2026-07-07
+
+# ===== 端口 =====
+mixed-port: 7890
+mode: rule
+log-level: info
+ipv6: false
+allow-lan: false
+unified-delay: true
+
+# ===== DNS =====
+dns:
+  enable: true
+  enhanced-mode: fake-ip
+  fake-ip-range: 198.18.0.1/16
+  default-nameserver:
+    - 223.5.5.5
+    - 8.8.8.8
+  nameserver:
+    - https://doh.pub/dns-query
+    - https://dns.alidns.com/dns-query
+  fallback:
+    - https://doh.dns.sb/dns-query
+    - https://dns.cloudflare.com/dns-query
+  fallback-filter:
+    geoip: true
+    geoip-code: CN
+
+# ===== 双订阅 =====
+proxy-providers:
+  yiyuan:
+    type: http
+    url: "https://sub1.smallstrawberry.com/api/v1/client/subscribe?token=YOUR_YIYUAN_TOKEN"
+    path: ./providers/yiyuan.yaml
+    interval: 3600
+    health-check:
+      enable: true
+      url: https://www.gstatic.com/generate_204
+      interval: 300
+    override:
+      skip-cert-verify: true
+      additional-prefix: "A | "
+    exclude-filter: "(?i)(官网|到期|流量|重置|请立即|剩余)"
+
+  tapfog:
+    type: http
+    url: "http://154.17.30.144:59776/api/v1/client/subscribe?token=YOUR_TAPFOG_TOKEN"
+    path: ./providers/tapfog.yaml
+    interval: 3600
+    health-check:
+      enable: true
+      url: https://www.gstatic.com/generate_204
+      interval: 300
+    override:
+      skip-cert-verify: true
+      additional-prefix: "B | "
+    exclude-filter: "(?i)(官网|到期|流量|重置|剩余|套餐|永久|域名)"
+
+# ===== AI 路由代理组 =====
+proxy-groups:
+  # 总开关
+  - name: AI-ROUTE
+    type: select
+    proxies:
+      - AI-AUTO
+      - AI-A-PRIMARY
+      - AI-B-BACKUP
+      - DIRECT
+
+  # 自动主备切换
+  - name: AI-AUTO
+    type: fallback
+    proxies:
+      - AI-A-PRIMARY
+      - AI-B-BACKUP
+    url: https://chatgpt.com/cdn-cgi/trace
+    interval: 120
+    timeout: 5000
+    lazy: true
+
+  # 主订阅（一元机场精筛）
+  - name: AI-A-PRIMARY
+    type: fallback
+    use:
+      - yiyuan
+    filter: "(?i)(日本|新加坡|美国|韩国|台湾|香港)"
+    url: https://chatgpt.com/cdn-cgi/trace
+    interval: 120
+    timeout: 5000
+    lazy: true
+
+  # 备用订阅（TapFog 精筛）
+  - name: AI-B-BACKUP
+    type: fallback
+    use:
+      - tapfog
+    filter: "(?i)(日本|新加坡|美国|韩国|台湾|香港)"
+    url: https://chatgpt.com/cdn-cgi/trace
+    interval: 120
+    timeout: 5000
+    lazy: true
+
+# ===== 规则 =====
+rules:
+  # --- OpenAI 专用（命中 AI-ROUTE） ---
+  - DOMAIN-SUFFIX,chatgpt.com,AI-ROUTE
+  - DOMAIN-SUFFIX,chat.openai.com,AI-ROUTE
+  - DOMAIN-SUFFIX,openai.com,AI-ROUTE
+  - DOMAIN-SUFFIX,auth.openai.com,AI-ROUTE
+  - DOMAIN-SUFFIX,auth0.openai.com,AI-ROUTE
+  - DOMAIN-SUFFIX,api.openai.com,AI-ROUTE
+  - DOMAIN-SUFFIX,platform.openai.com,AI-ROUTE
+  - DOMAIN-SUFFIX,cdn.openai.com,AI-ROUTE
+  - DOMAIN-SUFFIX,oaistatic.com,AI-ROUTE
+  - DOMAIN-SUFFIX,oaiusercontent.com,AI-ROUTE
+  - DOMAIN-SUFFIX,openaimerge.com,AI-ROUTE
+  - DOMAIN,cdn.openaimerge.com,AI-ROUTE
+  - DOMAIN,ws.chatgpt.com,AI-ROUTE
+  - DOMAIN,challenges.cloudflare.com,AI-ROUTE
+  - DOMAIN-SUFFIX,workos.com,AI-ROUTE
+  - DOMAIN,cdn.workos.com,AI-ROUTE
+  - DOMAIN,images.workoscdn.com,AI-ROUTE
+  - DOMAIN,workos.imgix.net,AI-ROUTE
+  - DOMAIN,forwarder.workos.com,AI-ROUTE
+  - DOMAIN,setup.workos.com,AI-ROUTE
+  - DOMAIN-SUFFIX,oaistatsig.com,AI-ROUTE
+  - DOMAIN,o207216.ingest.sentry.io,AI-ROUTE
+  - DOMAIN,o33249.ingest.sentry.io,AI-ROUTE
+  - DOMAIN,rum.browser-intake-datadoghq.com,AI-ROUTE
+  - DOMAIN-SUFFIX,ct.sendgrid.net,AI-ROUTE
+  - DOMAIN-SUFFIX,intercom.io,AI-ROUTE
+  - DOMAIN-SUFFIX,intercomcdn.com,AI-ROUTE
+  - DOMAIN,js.intercomcdn.com,AI-ROUTE
+  - DOMAIN,js.stripe.com,AI-ROUTE
+  - DOMAIN,android.chat.openai.com,AI-ROUTE
+  - DOMAIN,ios.chat.openai.com,AI-ROUTE
+  - DOMAIN,desktop.chat.openai.com,AI-ROUTE
+  - DOMAIN,tcr9i.chat.openai.com,AI-ROUTE
+  - DOMAIN,setup.auth.openai.com,AI-ROUTE
+  - DOMAIN,humb.apple.com,AI-ROUTE
+
+  # --- 国内直连（精简版） ---
+  - DOMAIN-SUFFIX,cn,DIRECT
+  - DOMAIN-KEYWORD,baidu,DIRECT
+  - DOMAIN-SUFFIX,bilibili.com,DIRECT
+  - DOMAIN-SUFFIX,qq.com,DIRECT
+  - DOMAIN-SUFFIX,weixin.com,DIRECT
+  - DOMAIN-SUFFIX,wechat.com,DIRECT
+  - DOMAIN-SUFFIX,apple.com,DIRECT
+  - DOMAIN-SUFFIX,icloud.com,DIRECT
+  - IP-CIDR,127.0.0.0/8,DIRECT
+  - IP-CIDR,10.0.0.0/8,DIRECT
+  - IP-CIDR,172.16.0.0/12,DIRECT
+  - IP-CIDR,192.168.0.0/16,DIRECT
+  - GEOIP,CN,DIRECT
+
+  # --- 默认走 AI ---
+  - MATCH,AI-ROUTE
